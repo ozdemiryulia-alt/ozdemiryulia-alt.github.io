@@ -72,6 +72,9 @@
     </script>
     <title>Юлия Оздемир — расписание приёма и запись в Анталии</title>
     <style>
+      /* the fallback only shows if the booking app has not replaced it within 8 seconds */
+      .offline-fallback { animation: offline-fallback-reveal 0s linear 8s both; }
+      @keyframes offline-fallback-reveal { from { visibility: hidden; } to { visibility: visible; } }
       .offline-fallback { max-width: 760px; margin: 0 auto; padding: 48px 22px 60px; color: #342b2b; font: 16px/1.6 Arial, sans-serif; }
       .offline-fallback h1 { margin: 0 0 10px; font: 600 44px/1.05 Georgia, serif; }
       .offline-fallback h2 { margin: 34px 0 12px; font: 600 28px/1.1 Georgia, serif; }
