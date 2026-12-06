@@ -127,11 +127,11 @@
   async function sendBooking(payload) {
     if (inFlight.has(payload.slotKey)) return;
     inFlight.add(payload.slotKey);
-    setStatus("Проверяю время и передаю заявку в таблицу и календарь…");
+    setStatus("Передаю заявку Юлии…");
     try {
       const result = await requestBooking(payload);
       if (result?.ok) {
-        setStatus("Заявка записана в таблицу и календарь. В открытом мессенджере нажмите «Отправить», чтобы написать Юлии. Окончательное подтверждение записи придёт от Юлии.", "success");
+        setStatus("Заявка передана Юлии. В открытом мессенджере нажмите «Отправить», чтобы написать Юлии. Окончательное подтверждение записи придёт от Юлии.", "success");
       } else {
         setStatus(result?.message || "Заявку сохранить не удалось. Напишите Юлии в открывшемся мессенджере.", "error");
       }
@@ -152,4 +152,27 @@
     }
     sendBooking(payload);
   }, true);
+})();
+
+/* Тексты страницы записи: без упоминания таблицы и календаря (06.12.2026) */
+(() => {
+  "use strict";
+  const FIXES = [
+    ["После двух согласий кнопка передаст заявку в расписание и календарь. Затем откроется черновик сообщения — нажмите «Отправить» в мессенджере.",
+     "После двух согласий откроется черновик сообщения. Нажмите «Отправить» в мессенджере."],
+    ["Сайт не отправляет заявку на собственный сервер и не хранит её.",
+     "Заявка передаётся Юлии для записи на сеанс."]
+  ];
+  function fix(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      let t = node.nodeValue;
+      for (const [from, to] of FIXES) if (t.includes(from)) t = t.split(from).join(to);
+      if (t !== node.nodeValue) node.nodeValue = t;
+    }
+  }
+  const run = () => fix(document.body);
+  new MutationObserver(run).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  if (document.body) run(); else document.addEventListener("DOMContentLoaded", run);
 })();
