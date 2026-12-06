@@ -3,7 +3,6 @@
 
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyurzm0hNw58V3CZI7QOz0nhDQtm-9dcJYYrVpO2NOpY08NUGTb4uNtXB6ABQEtB5sU3w/exec";
   const SOURCE = "https://ozdemiryulia-alt.github.io";
-  const YEAR = 2026;
   const MONTHS = {
     "января": { code: "jan", index: 0 },
     "февраля": { code: "feb", index: 1 },
@@ -36,16 +35,26 @@
   function getSlot() {
     const dateLabel = getSummaryValue("Дата");
     const timeLabel = getSummaryValue("Время");
-    const dateMatch = dateLabel.match(/^(\d{1,2})\s+([а-яё]+)/i);
+    const dateMatch = dateLabel.match(/^(\d{1,2})\s+([а-яё]+)(?:\s+(\d{4}))?/i);
     const timeMatch = timeLabel.match(/^(\d{1,2}):(\d{2})$/);
     if (!dateMatch || !timeMatch) return null;
 
     const month = MONTHS[dateMatch[2].toLowerCase()];
     if (!month) return null;
     const dayNumber = Number(dateMatch[1]);
-    const date = new Date(Date.UTC(YEAR, month.index, dayNumber));
-    if (date.getUTCMonth() !== month.index || date.getUTCDate() !== dayNumber) return null;
-    if (date < new Date(Date.UTC(YEAR, 10, 1)) || date > new Date(Date.UTC(YEAR, 11, 31))) return null;
+    const probe = new Date(Date.UTC(2000, month.index, dayNumber));
+    if (probe.getUTCMonth() !== month.index || probe.getUTCDate() !== dayNumber) return null;
+    const now = new Date();
+    const cutoff = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    let year = dateMatch[3] ? Number(dateMatch[3]) : now.getUTCFullYear();
+    let stamp = Date.UTC(year, month.index, dayNumber);
+    if (!dateMatch[3]) {
+      for (let guard = 0; guard < 3 && stamp < cutoff; guard += 1) {
+        year += 1;
+        stamp = Date.UTC(year, month.index, dayNumber);
+      }
+    }
+    if (stamp < cutoff || stamp > cutoff + 200 * 864e5) return null;
 
     const hour = String(Number(timeMatch[1])).padStart(2, "0");
     const minute = timeMatch[2];
