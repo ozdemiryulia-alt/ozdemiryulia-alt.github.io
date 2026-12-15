@@ -63,24 +63,59 @@
     };
   }
 
-  function setStatus(message, tone = "neutral") {
+  function buildMessengerUrl(payload) {
+    const service = payload.service || "Сеанс";
+    const dateLabel = getSummaryValue("Дата") || "";
+    const timeLabel = getSummaryValue("Время") || "";
+    const lines = [
+      "Здравствуйте, Юлия! Хочу записаться.",
+      "Услуга: " + service,
+      "Дата: " + dateLabel,
+      "Время: " + timeLabel,
+      "Согласие: https://ozdemiryulia-alt.github.io/politika-konfidentsialnosti/"
+    ];
+    if (payload.name) lines.push("Имя: " + payload.name);
+    lines.push("Подтверждение согласия: " + new Date().toISOString());
+    const encoded = encodeURIComponent(lines.join("\n"));
+    if (payload.channel === "whatsapp") {
+      return `https://wa.me/79258898812?text=${encoded}`;
+    }
+    return `https://t.me/yulia_ozdemir?text=${encoded}`;
+  }
+
+  function setStatus(message, tone = "neutral", action = null) {
     const summary = document.querySelector("#booking .booking-summary");
     if (!summary) return;
     let status = document.getElementById("booking-request-status");
     if (!status) {
-      status = document.createElement("p");
+      status = document.createElement("div");
       status.id = "booking-request-status";
       status.setAttribute("role", "status");
       const note = summary.querySelector(".summary-note");
       (note || summary.lastElementChild).insertAdjacentElement("afterend", status);
     }
     const color = tone === "success"
-      ? "background:rgba(183,230,201,.2);color:#fff;"
+      ? "background:rgba(20,90,45,.85);color:#fff;border:1px solid rgba(183,230,201,.6);"
       : tone === "error"
-        ? "background:rgba(255,214,208,.2);color:#fff;"
-        : "background:rgba(255,255,255,.12);color:#fff;";
-    status.style.cssText = `margin:14px 0 0;padding:11px 12px;border-radius:10px;font:13px/1.45 Arial,sans-serif;${color}`;
-    status.textContent = message;
+        ? "background:rgba(120,30,25,.85);color:#fff;border:1px solid rgba(255,214,208,.6);"
+        : "background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.2);";
+    status.style.cssText = `margin:14px 0 0;padding:14px;border-radius:12px;font:14px/1.5 Arial,sans-serif;${color}`;
+    status.innerHTML = "";
+
+    const textNode = document.createElement("p");
+    textNode.style.cssText = "margin:0;padding:0;";
+    textNode.textContent = message;
+    status.appendChild(textNode);
+
+    if (action && action.url) {
+      const btn = document.createElement("a");
+      btn.href = action.url;
+      btn.target = "_blank";
+      btn.rel = "noopener noreferrer";
+      btn.textContent = action.title || "Открыть чат с Юлией и отправить сообщение";
+      btn.style.cssText = "display:inline-block;margin-top:12px;padding:10px 18px;background:#fff;color:#1a3a2a;border-radius:8px;font-weight:bold;font-size:14px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.2);";
+      status.appendChild(btn);
+    }
   }
 
   function requestBooking(payload) {
@@ -136,16 +171,30 @@
   async function sendBooking(payload) {
     if (inFlight.has(payload.slotKey)) return;
     inFlight.add(payload.slotKey);
-    setStatus("Передаю заявку Юлии…");
+    const channelTitle = payload.channel === "whatsapp" ? "WhatsApp" : "Telegram";
+    const messengerUrl = buildMessengerUrl(payload);
+    setStatus(`Передаю заявку Юлии…`);
     try {
       const result = await requestBooking(payload);
       if (result?.ok) {
-        setStatus("Заявка передана Юлии. В открытом мессенджере нажмите «Отправить», чтобы написать Юлии. Окончательное подтверждение записи придёт от Юлии.", "success");
+        setStatus(
+          `Заявка зафиксирована в расписании! Пожалуйста, нажмите кнопку ниже, чтобы открыть ${channelTitle} и отправить готовое сообщение Юлии для завершения записи:`,
+          "success",
+          { url: messengerUrl, title: `👉 Нажмите здесь, чтобы отправить сообщение в ${channelTitle}` }
+        );
       } else {
-        setStatus(result?.message || "Заявку сохранить не удалось. Напишите Юлии в открывшемся мессенджере.", "error");
+        setStatus(
+          result?.message || `Заявку сохранить не удалось. Нажмите кнопку ниже, чтобы написать Юлии напрямую:`,
+          "error",
+          { url: messengerUrl, title: `Написать Юлии в ${channelTitle}` }
+        );
       }
     } catch (error) {
-      setStatus(`${error.message} Напишите Юлии в открывшемся мессенджере; пока заявка не подтверждена, время не считается забронированным.`, "error");
+      setStatus(
+        `${error.message} Нажмите кнопку ниже, чтобы написать Юлии напрямую в ${channelTitle}:`,
+        "error",
+        { url: messengerUrl, title: `Написать Юлии в ${channelTitle}` }
+      );
     } finally {
       inFlight.delete(payload.slotKey);
     }
@@ -163,12 +212,14 @@
   }, true);
 })();
 
-/* Тексты страницы записи: без упоминания таблицы и календаря (06.12.2026) */
+/* Тексты страницы записи (15.12.2026) */
 (() => {
   "use strict";
   const FIXES = [
     ["После двух согласий кнопка передаст заявку в расписание и календарь. Затем откроется черновик сообщения — нажмите «Отправить» в мессенджере.",
-     "После двух согласий откроется черновик сообщения. Нажмите «Отправить» в мессенджере."],
+     "После нажатия откроется черновик сообщения. Нажмите «Отправить» в мессенджере для подтверждения записи."],
+    ["После двух согласий откроется черновик сообщения. Нажмите «Отправить» в мессенджере.",
+     "После нажатия откроется черновик сообщения. Нажмите «Отправить» в мессенджере для подтверждения записи."],
     ["Сайт не отправляет заявку на собственный сервер и не хранит её.",
      "Заявка передаётся Юлии для записи на сеанс."]
   ];
